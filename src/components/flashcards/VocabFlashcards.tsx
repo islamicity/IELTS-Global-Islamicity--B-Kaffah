@@ -2,6 +2,8 @@ import React, { useState } from 'react';
 import { useApp } from '../../context/AppContext';
 import { INITIAL_FLASHCARDS } from '../../data/flashcardsData';
 import { FlashcardItem, SrsRating, PillarId } from '../../types';
+import { useSpeechSynthesis } from '../../hooks/useSpeechSynthesis';
+import { VocabQuiz } from './VocabQuiz';
 import { 
   RotateCw, 
   Volume2, 
@@ -20,10 +22,16 @@ import {
   Users,
   Coins,
   ChevronRight,
-  Filter
+  Filter,
+  Square,
+  Play
 } from 'lucide-react';
 
-export const VocabFlashcards: React.FC = () => {
+interface VocabFlashcardsProps {
+  initialMode?: 'study' | 'quiz' | 'browse';
+}
+
+export const VocabFlashcards: React.FC<VocabFlashcardsProps> = ({ initialMode = 'study' }) => {
   const { language, markLessonComplete } = useApp();
 
   const [cards, setCards] = useState<FlashcardItem[]>(INITIAL_FLASHCARDS);
@@ -31,9 +39,23 @@ export const VocabFlashcards: React.FC = () => {
   const [isFlipped, setIsFlipped] = useState<boolean>(false);
   const [selectedPillar, setSelectedPillar] = useState<PillarId | 'all'>('all');
   const [studyFilter, setStudyFilter] = useState<'all' | 'due' | 'mastered'>('all');
-  const [viewMode, setViewMode] = useState<'study' | 'browse'>('study');
+  const [viewMode, setViewMode] = useState<'study' | 'quiz' | 'browse'>(initialMode);
   const [sessionReviewedCount, setSessionReviewedCount] = useState<number>(0);
-  const [isAudioPlaying, setIsAudioPlaying] = useState<boolean>(false);
+
+  const {
+    isSupported: ttsSupported,
+    isSpeaking,
+    activeAudioId,
+    speechRate,
+    setSpeechRate,
+    englishAccent,
+    setEnglishAccent,
+    arabicVoiceAvailable,
+    audioNotice,
+    speak,
+    speakSequence,
+    stopSpeech
+  } = useSpeechSynthesis();
 
   // Filtered cards
   const filteredCards = cards.filter((card) => {
@@ -54,11 +76,13 @@ export const VocabFlashcards: React.FC = () => {
 
   // Next / Previous
   const handleNext = () => {
+    stopSpeech();
     setIsFlipped(false);
     setCurrentIndex((prev) => (prev + 1) % filteredCards.length);
   };
 
   const handlePrev = () => {
+    stopSpeech();
     setIsFlipped(false);
     setCurrentIndex((prev) => (prev - 1 + filteredCards.length) % filteredCards.length);
   };
@@ -120,18 +144,9 @@ export const VocabFlashcards: React.FC = () => {
     handleNext();
   };
 
-  // Text-to-speech for English & Arabic
-  const playSpeech = (text: string, lang: 'en-GB' | 'ar-SA') => {
-    if ('speechSynthesis' in window) {
-      window.speechSynthesis.cancel();
-      const utterance = new SpeechSynthesisUtterance(text);
-      utterance.lang = lang;
-      utterance.rate = lang === 'ar-SA' ? 0.85 : 0.95;
-      utterance.onstart = () => setIsAudioPlaying(true);
-      utterance.onend = () => setIsAudioPlaying(false);
-      utterance.onerror = () => setIsAudioPlaying(false);
-      window.speechSynthesis.speak(utterance);
-    }
+  // Text-to-speech helper for English & Arabic terms
+  const playCardTerm = (text: string, lang: 'en' | 'ar', audioId: string, fallbackText?: string) => {
+    speak(text, lang === 'ar' ? 'ar-SA' : englishAccent, audioId, fallbackText);
   };
 
   // Box counters
@@ -185,7 +200,15 @@ export const VocabFlashcards: React.FC = () => {
               viewMode === 'study' ? 'bg-white text-stone-900 shadow-xs font-semibold' : 'text-stone-600 hover:text-stone-900'
             }`}
           >
-            Study Deck Mode
+            {language === 'en' ? 'Study Deck' : 'Kartu SRS'}
+          </button>
+          <button
+            onClick={() => { stopSpeech(); setViewMode('quiz'); }}
+            className={`px-3 py-1.5 text-xs font-medium rounded-md transition-colors cursor-pointer whitespace-nowrap ${
+              viewMode === 'quiz' ? 'bg-white text-stone-900 shadow-xs font-semibold' : 'text-stone-600 hover:text-stone-900'
+            }`}
+          >
+            {language === 'en' ? 'Timed Quiz' : 'Kuis Waktu'}
           </button>
           <button
             onClick={() => setViewMode('browse')}
@@ -193,11 +216,15 @@ export const VocabFlashcards: React.FC = () => {
               viewMode === 'browse' ? 'bg-white text-stone-900 shadow-xs font-semibold' : 'text-stone-600 hover:text-stone-900'
             }`}
           >
-            Browse All ({cards.length})
+            {language === 'en' ? `Browse All (${cards.length})` : `Semua (${cards.length})`}
           </button>
         </div>
       </div>
 
+      {viewMode === 'quiz' ? (
+        <VocabQuiz />
+      ) : (
+        <>
       {/* Leitner 5-Box Mastery Visualizer */}
       <div className="bg-white rounded-xl border border-stone-200 p-5 shadow-xs space-y-4">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
@@ -298,6 +325,83 @@ export const VocabFlashcards: React.FC = () => {
         </div>
       </div>
 
+      {/* SpeechSynthesis Audio Studio Bar */}
+      <div className="p-3.5 rounded-xl bg-stone-900 text-stone-100 border border-stone-800 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex items-center gap-1.5 font-semibold text-amber-300">
+            <Volume2 className={`w-4 h-4 ${isSpeaking ? 'animate-pulse text-emerald-400' : ''}`} />
+            <span>
+              {language === 'en' ? 'Bilingual Pronunciation Audio (Web Speech API)' : 'Audio Pelafalan Dwi-Bahasa (SpeechSynthesis)'}
+            </span>
+          </div>
+
+          {!ttsSupported && (
+            <span className="text-[11px] text-amber-300">
+              Browser SpeechSynthesis unavailable
+            </span>
+          )}
+
+          {ttsSupported && !arabicVoiceAvailable && (
+            <span className="text-[11px] text-stone-400 font-mono">
+              {language === 'en' ? 'Arabic fallback: transliteration ready' : 'Fallback Arab: transliterasi siap'}
+            </span>
+          )}
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2">
+          {/* English Accent */}
+          <div className="flex items-center bg-stone-800 p-0.5 rounded-md border border-stone-700">
+            <button
+              onClick={() => setEnglishAccent('en-GB')}
+              className={`px-2 py-1 rounded text-[11px] font-mono cursor-pointer transition-colors ${
+                englishAccent === 'en-GB' ? 'bg-amber-400 text-stone-950 font-bold' : 'text-stone-400 hover:text-white'
+              }`}
+            >
+              UK (en-GB)
+            </button>
+            <button
+              onClick={() => setEnglishAccent('en-US')}
+              className={`px-2 py-1 rounded text-[11px] font-mono cursor-pointer transition-colors ${
+                englishAccent === 'en-US' ? 'bg-amber-400 text-stone-950 font-bold' : 'text-stone-400 hover:text-white'
+              }`}
+            >
+              US (en-US)
+            </button>
+          </div>
+
+          {/* Playback Speed */}
+          <div className="flex items-center bg-stone-800 p-0.5 rounded-md border border-stone-700">
+            {[0.75, 0.95, 1.1].map((rate) => (
+              <button
+                key={rate}
+                onClick={() => setSpeechRate(rate)}
+                className={`px-2 py-1 rounded text-[11px] font-mono cursor-pointer transition-colors ${
+                  speechRate === rate ? 'bg-emerald-500 text-stone-950 font-bold' : 'text-stone-400 hover:text-white'
+                }`}
+              >
+                {rate}x
+              </button>
+            ))}
+          </div>
+
+          {isSpeaking && (
+            <button
+              onClick={stopSpeech}
+              className="px-2.5 py-1 rounded-md bg-red-600 hover:bg-red-500 text-white font-semibold flex items-center gap-1 cursor-pointer transition-colors"
+            >
+              <Square className="w-3 h-3 fill-white" />
+              <span>Stop</span>
+            </button>
+          )}
+        </div>
+      </div>
+
+      {audioNotice && (
+        <div className="px-3.5 py-2 rounded-lg bg-amber-50 border border-amber-200 text-xs text-amber-900 font-medium">
+          {audioNotice}
+        </div>
+      )}
+
       {/* STUDY MODE (INTERACTIVE FLASHCARD) */}
       {viewMode === 'study' && activeCard && (
         <div className="max-w-2xl mx-auto space-y-6">
@@ -368,25 +472,46 @@ export const VocabFlashcards: React.FC = () => {
                     <span aria-hidden="true">·</span>
                     <span className="italic">{activeCard.partOfSpeech}</span>
                     <button
-                      onClick={(e) => { e.stopPropagation(); playSpeech(activeCard.term, 'en-GB'); }}
-                      className="p-1 rounded-full hover:bg-stone-100 text-amber-700 cursor-pointer"
-                      title="Pronounce English term"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playCardTerm(activeCard.term, 'en', `front-en-${activeCard.id}`);
+                      }}
+                      className={`px-2.5 py-1 rounded-full border flex items-center gap-1 text-[11px] font-semibold cursor-pointer transition-colors ${
+                        activeAudioId === `front-en-${activeCard.id}` && isSpeaking
+                          ? 'bg-amber-500 text-stone-950 border-amber-500 animate-pulse'
+                          : 'bg-amber-50 hover:bg-amber-100 text-amber-800 border-amber-200'
+                      }`}
+                      title="Pronounce IELTS English term"
                     >
-                      <Volume2 className="w-4 h-4" />
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>{activeAudioId === `front-en-${activeCard.id}` && isSpeaking ? 'Playing...' : 'EN'}</span>
                     </button>
                   </div>
                 </div>
 
                 {/* Authentic Arabic Term & Transliteration */}
-                <div className="p-4 bg-emerald-50/50 rounded-xl border border-emerald-900/10 space-y-1 max-w-md mx-auto">
-                  <div className="font-arabic text-2xl sm:text-3xl text-emerald-950 leading-relaxed flex items-center justify-center gap-2">
+                <div className="p-4 bg-emerald-50/50 rounded-xl border border-emerald-900/10 space-y-2 max-w-md mx-auto">
+                  <div className="font-arabic text-2xl sm:text-3xl text-emerald-950 leading-relaxed flex items-center justify-center gap-2.5">
                     <span>{activeCard.arabicTerm}</span>
                     <button
-                      onClick={(e) => { e.stopPropagation(); playSpeech(activeCard.arabicTerm, 'ar-SA'); }}
-                      className="p-1 rounded-full hover:bg-emerald-100 text-emerald-800 cursor-pointer"
-                      title="Pronounce Arabic term"
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playCardTerm(
+                          activeCard.arabicTerm,
+                          'ar',
+                          `front-ar-${activeCard.id}`,
+                          activeCard.arabicTransliteration
+                        );
+                      }}
+                      className={`px-2.5 py-1 rounded-full border flex items-center gap-1 text-[11px] font-mono font-semibold cursor-pointer transition-colors ${
+                        activeAudioId === `front-ar-${activeCard.id}` && isSpeaking
+                          ? 'bg-emerald-700 text-white border-emerald-700 animate-pulse'
+                          : 'bg-white hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                      }`}
+                      title="Pronounce Arabic jurisprudential term"
                     >
-                      <Volume2 className="w-4 h-4" />
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>{activeAudioId === `front-ar-${activeCard.id}` && isSpeaking ? 'Playing...' : 'AR'}</span>
                     </button>
                   </div>
                   <div className="text-xs font-mono text-emerald-800">
@@ -394,7 +519,38 @@ export const VocabFlashcards: React.FC = () => {
                   </div>
                 </div>
 
-                <div className="text-xs text-stone-400 flex items-center justify-center gap-1 pt-2">
+                <div className="flex justify-center">
+                  <button
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      speakSequence(
+                        [
+                          { text: activeCard.term, lang: englishAccent },
+                          { text: activeCard.arabicTerm, lang: 'ar-SA', fallbackText: activeCard.arabicTransliteration }
+                        ],
+                        `dual-${activeCard.id}`
+                      );
+                    }}
+                    className={`px-3.5 py-1.5 rounded-lg border text-xs font-semibold flex items-center gap-1.5 cursor-pointer transition-colors ${
+                      activeAudioId === `dual-${activeCard.id}` && isSpeaking
+                        ? 'bg-stone-900 text-amber-300 border-stone-900'
+                        : 'bg-stone-100 hover:bg-stone-200 text-stone-700 border-stone-200'
+                    }`}
+                  >
+                    {activeAudioId === `dual-${activeCard.id}` && isSpeaking ? (
+                      <Square className="w-3 h-3 fill-amber-300" />
+                    ) : (
+                      <Play className="w-3 h-3" />
+                    )}
+                    <span>
+                      {activeAudioId === `dual-${activeCard.id}` && isSpeaking
+                        ? (language === 'en' ? 'Stop Dual Playback' : 'Hentikan Audio')
+                        : (language === 'en' ? 'Listen Both (EN + AR)' : 'Dengarkan Keduanya (EN + AR)')}
+                    </span>
+                  </button>
+                </div>
+
+                <div className="text-xs text-stone-400 flex items-center justify-center gap-1 pt-1">
                   <RotateCw className="w-3.5 h-3.5 animate-spin-reverse" />
                   <span>Click card to reveal definition, IELTS exam collocations & ethical context</span>
                 </div>
@@ -405,9 +561,21 @@ export const VocabFlashcards: React.FC = () => {
                 
                 {/* Definition */}
                 <div className="space-y-1">
-                  <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500 block">
-                    {language === 'en' ? 'Academic Definition:' : 'Definisi Akademis:'}
-                  </span>
+                  <div className="flex items-center justify-between">
+                    <span className="text-[11px] font-bold uppercase tracking-wider text-stone-500 block">
+                      {language === 'en' ? 'Academic Definition:' : 'Definisi Akademis:'}
+                    </span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playCardTerm(activeCard.definitionEn, 'en', `back-def-${activeCard.id}`);
+                      }}
+                      className="text-[11px] font-mono text-amber-800 hover:text-amber-950 flex items-center gap-1 cursor-pointer"
+                    >
+                      <Volume2 className="w-3.5 h-3.5" />
+                      <span>{activeAudioId === `back-def-${activeCard.id}` && isSpeaking ? 'Playing...' : 'Listen'}</span>
+                    </button>
+                  </div>
                   <p className="text-sm text-stone-900 font-serif leading-relaxed">
                     {language === 'en' ? activeCard.definitionEn : activeCard.definitionId}
                   </p>
@@ -415,9 +583,26 @@ export const VocabFlashcards: React.FC = () => {
 
                 {/* 4B Kaffah Ethical Context */}
                 <div className="p-3 bg-stone-50 rounded-lg border border-stone-200 text-xs space-y-1">
-                  <span className="font-bold text-amber-900 block">
-                    {language === 'en' ? '4B Kaffah Theological & Civilizational Context:' : 'Konteks Etika 4B Kaffah:'}
-                  </span>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-bold text-amber-900 block">
+                      {language === 'en' ? '4B Kaffah Theological & Civilizational Context:' : 'Konteks Etika 4B Kaffah:'}
+                    </span>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playCardTerm(
+                          activeCard.arabicTerm,
+                          'ar',
+                          `back-ar-${activeCard.id}`,
+                          activeCard.arabicTransliteration
+                        );
+                      }}
+                      className="px-2 py-0.5 rounded bg-emerald-50 border border-emerald-200 text-[10px] font-mono text-emerald-800 flex items-center gap-1 cursor-pointer shrink-0"
+                    >
+                      <Volume2 className="w-3 h-3" />
+                      <span>{activeAudioId === `back-ar-${activeCard.id}` && isSpeaking ? 'Playing...' : 'Arabic Term'}</span>
+                    </button>
+                  </div>
                   <p className="text-stone-700 leading-snug">
                     {language === 'en' ? activeCard.islamicEthicalContextEn : activeCard.islamicEthicalContextId}
                   </p>
@@ -428,13 +613,29 @@ export const VocabFlashcards: React.FC = () => {
 
                 {/* IELTS Collocation & Exam Sentence */}
                 <div className="p-3 bg-amber-50/60 rounded-lg border border-amber-200/80 text-xs space-y-1.5">
-                  <div className="flex items-center justify-between">
+                  <div className="flex items-center justify-between gap-2">
                     <span className="font-bold text-amber-950 uppercase text-[11px]">
                       Band 8.5+ IELTS Collocation:
                     </span>
-                    <span className="font-mono text-amber-800 font-semibold bg-white px-2 py-0.5 rounded border border-amber-200">
-                      {activeCard.collocation}
-                    </span>
+                    <div className="flex items-center gap-1.5">
+                      <span className="font-mono text-amber-800 font-semibold bg-white px-2 py-0.5 rounded border border-amber-200">
+                        {activeCard.collocation}
+                      </span>
+                      <button
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          playCardTerm(activeCard.ieltsExamSentence, 'en', `back-sent-${activeCard.id}`);
+                        }}
+                        className={`p-1 rounded border cursor-pointer transition-colors ${
+                          activeAudioId === `back-sent-${activeCard.id}` && isSpeaking
+                            ? 'bg-amber-500 text-stone-950 border-amber-500'
+                            : 'bg-white hover:bg-amber-100 text-amber-800 border-amber-200'
+                        }`}
+                        title="Listen to Band 9 IELTS exam sentence"
+                      >
+                        <Volume2 className="w-3.5 h-3.5" />
+                      </button>
+                    </div>
                   </div>
                   <div className="text-stone-800 font-serif italic text-xs leading-relaxed pt-1 border-t border-amber-200/60">
                     “{activeCard.ieltsExamSentence}”
@@ -534,9 +735,43 @@ export const VocabFlashcards: React.FC = () => {
                   </span>
                 </div>
 
-                <div>
-                  <h4 className="font-bold text-stone-900 text-base">{card.term}</h4>
-                  <div className="font-arabic text-emerald-900 text-sm mt-0.5">{card.arabicTerm} ({card.arabicTransliteration})</div>
+                <div className="flex items-start justify-between gap-2">
+                  <div>
+                    <h4 className="font-bold text-stone-900 text-base">{card.term}</h4>
+                    <div className="font-arabic text-emerald-900 text-sm mt-0.5">{card.arabicTerm} ({card.arabicTransliteration})</div>
+                  </div>
+                  <div className="flex items-center gap-1 shrink-0">
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playCardTerm(card.term, 'en', `browse-en-${card.id}`);
+                      }}
+                      className={`px-2 py-1 rounded border text-[10px] font-mono font-semibold flex items-center gap-1 cursor-pointer ${
+                        activeAudioId === `browse-en-${card.id}` && isSpeaking
+                          ? 'bg-amber-400 text-stone-950 border-amber-400'
+                          : 'bg-stone-100 hover:bg-amber-100 text-stone-700 border-stone-200'
+                      }`}
+                      title="Listen English"
+                    >
+                      <Volume2 className="w-3 h-3" />
+                      <span>EN</span>
+                    </button>
+                    <button
+                      onClick={(e) => {
+                        e.stopPropagation();
+                        playCardTerm(card.arabicTerm, 'ar', `browse-ar-${card.id}`, card.arabicTransliteration);
+                      }}
+                      className={`px-2 py-1 rounded border text-[10px] font-mono font-semibold flex items-center gap-1 cursor-pointer ${
+                        activeAudioId === `browse-ar-${card.id}` && isSpeaking
+                          ? 'bg-emerald-600 text-white border-emerald-600'
+                          : 'bg-emerald-50 hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                      }`}
+                      title="Listen Arabic"
+                    >
+                      <Volume2 className="w-3 h-3" />
+                      <span>AR</span>
+                    </button>
+                  </div>
                 </div>
 
                 <p className="text-xs text-stone-600 line-clamp-2 leading-relaxed">
@@ -551,6 +786,8 @@ export const VocabFlashcards: React.FC = () => {
             ))}
           </div>
         </div>
+      )}
+        </>
       )}
 
     </div>

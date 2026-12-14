@@ -248,3 +248,92 @@ export interface FlashcardItem {
   lastReviewedDate?: string;
   status: 'new' | 'learning' | 'review' | 'mastered';
 }
+
+export interface DailyHabitItem {
+  id: string;
+  pillar: PillarId;
+  titleEn: string;
+  titleId: string;
+  durationMinutes: number;
+  completed: boolean;
+  targetTab: 'modules' | 'vocab' | 'tests' | 'writing' | 'speaking' | 'forum';
+}
+
+export interface StudyHabitState {
+  checkedInToday: boolean;
+  longestStreak: number;
+  streakFreezesLeft: number;
+  weeklyActivity: { dayEn: string; dayId: string; completedCount: number; active: boolean }[];
+  dailyGoalMinutes: number;
+  reminderEnabled: boolean;
+  reminderTime: string;
+  reminderPreset: 'fajr' | 'dhuhr' | 'maghrib' | 'evening' | 'custom';
+  focusAnchor: 'balanced' | 'writing' | 'reading' | 'speaking';
+  habits: DailyHabitItem[];
+}
+
+export interface PronunciationWordFeedback {
+  word: string;
+  targetIpa: string;
+  detectedIssue: string;
+  accuracyScore: number;
+  status: 'accurate' | 'minor_shift' | 'needs_work';
+  timelinePositionPct: number;
+  drillTip: string;
+}
+
+export interface WaveformMarker {
+  positionPct: number;
+  type: 'strong_stress' | 'hesitation_pause' | 'phoneme_drift' | 'smooth_linking';
+  label: string;
+  detail: string;
+}
+
+export interface PronunciationAnalysisResult {
+  analysisMode: 'audio_multimodal' | 'transcript_assisted';
+  overallPronunciationBand: number;
+  transcript: string;
+  estimatedWpm: number;
+  pauseFluencyLabel: string;
+  subScores: {
+    phonemicClarity: number;
+    wordStress: number;
+    intonationProsody: number;
+    connectedSpeech: number;
+    islamicTerminologyArticulation: number;
+  };
+  summary: string;
+  prosodyCoaching: string;
+  wordAnalysis: PronunciationWordFeedback[];
+  waveformMarkers: WaveformMarker[];
+  priorityDrills: string[];
+}
+
+export type VocabQuizQuestionType = 'definition_match' | 'arabic_to_ielts' | 'collocation_cloze' | 'ethical_context';
+
+export interface VocabQuizQuestion {
+  id: string;
+  pillar: PillarId;
+  questionType: VocabQuizQuestionType;
+  bandLevel: string;
+  term: string;
+  arabicTerm?: string;
+  arabicTransliteration?: string;
+  phonetic: string;
+  promptEn: string;
+  promptId: string;
+  options: string[];
+  correctIndex: number;
+  explanationEn: string;
+  explanationId: string;
+  sourceReference: string;
+}
+
+export interface VocabQuizStats {
+  quizzesCompleted: number;
+  bestAccuracyPct: number;
+  highestScore: number;
+  bestStreak: number;
+  totalCorrect: number;
+  totalAnswered: number;
+}

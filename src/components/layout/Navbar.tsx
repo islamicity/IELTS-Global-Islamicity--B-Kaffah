@@ -25,7 +25,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
   const navItems = [
     { id: 'dashboard', labelEn: 'Overview', labelId: 'Ringkasan' },
     { id: 'modules', labelEn: '4B Modules', labelId: 'Modul 4B' },
-    { id: 'vocab', labelEn: 'Vocab SRS', labelId: 'Flashcard SRS' },
+    { id: 'vocab', labelEn: 'Vocab & Quiz', labelId: 'Kosakata & Kuis' },
     { id: 'tests', labelEn: 'IELTS Tests', labelId: 'Tes IELTS' },
     { id: 'writing', labelEn: 'Writing Lab', labelId: 'Lab Menulis' },
     { id: 'speaking', labelEn: 'Speaking Lab', labelId: 'Lab Berbicara' },
@@ -49,7 +49,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
         {/* Zone 2: Navigation Links (clean single-line text links with subtle hover) */}
         <nav className="hidden lg:flex items-center gap-6 text-sm font-medium text-stone-300">
           {navItems.map((item) => {
-            const isActive = activeTab === item.id;
+            const isActive = activeTab === item.id || (item.id === 'vocab' && activeTab === 'quiz');
             return (
               <button
                 key={item.id}
@@ -135,7 +135,7 @@ export const Navbar: React.FC<NavbarProps> = ({ activeTab, setActiveTab }) => {
             key={item.id}
             onClick={() => setActiveTab(item.id)}
             className={`whitespace-nowrap transition-colors py-0.5 ${
-              activeTab === item.id
+              activeTab === item.id || (item.id === 'vocab' && activeTab === 'quiz')
                 ? 'text-amber-300 font-semibold border-b border-amber-400'
                 : 'text-stone-400 hover:text-stone-200'
             }`}

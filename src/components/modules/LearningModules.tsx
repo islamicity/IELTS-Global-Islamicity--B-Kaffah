@@ -3,6 +3,7 @@ import { useApp } from '../../context/AppContext';
 import { LEARNING_MODULES, PILLARS_DATA } from '../../data/islamicityData';
 import { IMAGES } from '../../assets/images';
 import { PillarId, LearningModule } from '../../types';
+import { useSpeechSynthesis } from '../../hooks/useSpeechSynthesis';
 import { 
   BookOpen, 
   CheckCircle2, 
@@ -12,7 +13,8 @@ import {
   ArrowRight,
   ExternalLink,
   ChevronRight,
-  Award
+  Award,
+  Volume2
 } from 'lucide-react';
 
 export const LearningModules: React.FC = () => {
@@ -21,6 +23,7 @@ export const LearningModules: React.FC = () => {
   const [activeModule, setActiveModule] = useState<LearningModule>(LEARNING_MODULES[0]);
   const [showVocabDetails, setShowVocabDetails] = useState<boolean>(true);
   const [translationLanguage, setTranslationLanguage] = useState<'dual' | 'en' | 'id'>('dual');
+  const { isSpeaking, activeAudioId, speak } = useSpeechSynthesis();
 
   const filteredModules = selectedPillar === 'all'
     ? LEARNING_MODULES
@@ -213,13 +216,27 @@ export const LearningModules: React.FC = () => {
               key={source.id} 
               className="p-5 rounded-xl border border-emerald-900/10 bg-emerald-50/40 space-y-4"
             >
-              <div className="flex items-center justify-between text-xs">
+              <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
                 <span className="font-semibold text-emerald-900 tracking-wider uppercase">
                   Primary Islamic Source: {source.reference}
                 </span>
-                <span className="text-emerald-700 font-mono text-[11px]">
-                  {source.type.toUpperCase().replace('_', ' ')}
-                </span>
+                <div className="flex items-center gap-2">
+                  <button
+                    onClick={() => speak(source.arabicText, 'ar-SA', `mod-ar-${source.id}`, source.englishTranslation)}
+                    className={`px-2.5 py-1 rounded-md border text-[11px] font-mono font-semibold flex items-center gap-1 cursor-pointer transition-colors ${
+                      activeAudioId === `mod-ar-${source.id}` && isSpeaking
+                        ? 'bg-emerald-700 text-white border-emerald-700'
+                        : 'bg-white hover:bg-emerald-100 text-emerald-800 border-emerald-200'
+                    }`}
+                    title="Recite Arabic jurisprudential / Quranic source"
+                  >
+                    <Volume2 className="w-3.5 h-3.5" />
+                    <span>{activeAudioId === `mod-ar-${source.id}` && isSpeaking ? 'Playing...' : 'Recite Arabic'}</span>
+                  </button>
+                  <span className="text-emerald-700 font-mono text-[11px]">
+                    {source.type.toUpperCase().replace('_', ' ')}
+                  </span>
+                </div>
               </div>
 
               {/* Arabic Calligraphy Typography */}
@@ -283,9 +300,22 @@ export const LearningModules: React.FC = () => {
                     key={idx}
                     className="p-3.5 rounded-lg border border-stone-200 bg-white space-y-1.5"
                   >
-                    <div className="flex items-baseline justify-between">
+                    <div className="flex items-center justify-between gap-2">
                       <span className="font-bold text-stone-900 text-sm">{vocab.term}</span>
-                      <span className="font-mono text-[11px] text-stone-500">{vocab.partOfSpeech}</span>
+                      <div className="flex items-center gap-1.5 shrink-0">
+                        <span className="font-mono text-[11px] text-stone-500">{vocab.partOfSpeech}</span>
+                        <button
+                          onClick={() => speak(`${vocab.term}. ${vocab.example}`, 'en-GB', `mod-vocab-${activeModule.id}-${idx}`)}
+                          className={`p-1 rounded border cursor-pointer transition-colors ${
+                            activeAudioId === `mod-vocab-${activeModule.id}-${idx}` && isSpeaking
+                              ? 'bg-amber-400 text-stone-950 border-amber-400'
+                              : 'bg-stone-50 hover:bg-amber-50 text-amber-800 border-stone-200'
+                          }`}
+                          title="Pronounce IELTS term & example"
+                        >
+                          <Volume2 className="w-3.5 h-3.5" />
+                        </button>
+                      </div>
                     </div>
                     <div className="text-[11px] font-mono text-stone-400">{vocab.phonetic}</div>
                     <p className="text-xs text-stone-600 leading-snug">{vocab.definition}</p>

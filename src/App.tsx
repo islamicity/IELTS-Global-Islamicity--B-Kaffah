@@ -24,7 +24,8 @@ function MainApp() {
       <main className="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 lg:px-8 py-8 sm:py-10">
         {activeTab === 'dashboard' && <DashboardOverview onNavigate={setActiveTab} />}
         {activeTab === 'modules' && <LearningModules />}
-        {activeTab === 'vocab' && <VocabFlashcards />}
+        {activeTab === 'vocab' && <VocabFlashcards key="vocab" initialMode="study" />}
+        {activeTab === 'quiz' && <VocabFlashcards key="quiz" initialMode="quiz" />}
         {activeTab === 'tests' && <IeltsTestSimulator />}
         {activeTab === 'writing' && <WritingEvaluator />}
         {activeTab === 'speaking' && <SpeakingLab />}

@@ -4,6 +4,9 @@ import { IMAGES } from '../../assets/images';
 import { PILLARS_DATA } from '../../data/islamicityData';
 import { GuidedStudyRoadmap } from './GuidedStudyRoadmap';
 import { PracticeTrendsChart } from './PracticeTrendsChart';
+import { SdgsKaffahMatrix } from './SdgsKaffahMatrix';
+import { SdgsImpactChart } from './SdgsImpactChart';
+import { StreakHabitWidget } from './StreakHabitWidget';
 import { 
   Award, 
   Flame, 
@@ -89,6 +92,12 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
               className="px-4 py-2.5 rounded-lg bg-stone-850 hover:bg-stone-800 text-amber-300 border border-stone-700 font-medium text-sm transition-colors cursor-pointer flex items-center gap-1.5"
             >
               <span>{language === 'en' ? 'Vocab SRS Deck' : 'Flashcard SRS'}</span>
+            </button>
+            <button
+              onClick={() => onNavigate('quiz')}
+              className="px-4 py-2.5 rounded-lg bg-emerald-900/90 hover:bg-emerald-800 text-emerald-100 border border-emerald-700/70 font-medium text-sm transition-colors cursor-pointer flex items-center gap-1.5"
+            >
+              <span>{language === 'en' ? 'Timed Vocab Quiz' : 'Kuis Kosakata'}</span>
             </button>
           </div>
         </div>
@@ -277,11 +286,20 @@ export const DashboardOverview: React.FC<DashboardOverviewProps> = ({ onNavigate
 
       </div>
 
+      {/* Daily Streak Tracker & Study Habit Reminder Widget */}
+      <StreakHabitWidget onNavigate={onNavigate} />
+
       {/* Guided Study Roadmap (Daily 4B Kaffah & IELTS Tailored Curriculum) */}
       <GuidedStudyRoadmap onNavigate={onNavigate} />
 
       {/* Practice Hours vs. IELTS Band Improvement Trend Visualization */}
       <PracticeTrendsChart />
+
+      {/* UN SDGs Role in Global Islamicity 4B Kaffah & IELTS */}
+      <SdgsKaffahMatrix onNavigate={onNavigate} />
+
+      {/* Recharts 4B Milestones Contribution to Global SDG Indicators */}
+      <SdgsImpactChart />
 
       {/* IELTS 4 Skills Breakdown */}
       <div className="bg-white rounded-xl border border-stone-200 p-6 shadow-xs">
